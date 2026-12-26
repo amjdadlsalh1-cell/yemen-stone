@@ -1,7 +1,8 @@
 let model;
 let stonesDB = {};
 let currentStoneKey = null;
-const API_URL = 'http://localhost:5000/ask';
+let chatLog = [];
+const GROQ_KEY = "ضع_مفتاح_gsk_هنا"; // من console.groq.com/keys
 
 const statusEl = document.getElementById('status');
 const imageUpload = document.getElementById('imageUpload');
@@ -19,15 +20,14 @@ async function init() {
     stonesDB = await response.json();
     model = await tmImage.load('./model/model.json', './model/metadata.json');
     statusEl.textContent = '✅ الوكيل جاهز! اختر صورة حجر أو ابحث بالاسم.';
-    statusEl.style.color = '#27ae60';
+    statusEl.style.color = '#1e7e34';
   } catch (error) {
-    statusEl.textContent = '❌ خطأ في تحميل الملفات. تأكد من مجلد model وملف stones.json';
+    statusEl.textContent = '❌ خطأ في تحميل الملفات.';
     statusEl.style.color = '#c0392b';
     console.error(error);
   }
 }
 
-// رفع الصورة
 imageUpload.addEventListener('change', function(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -48,21 +48,20 @@ async function analyzeStone() {
   const confidencePercent = Math.round(bestMatch.probability * 100);
 
   if (confidencePercent < 65) {
-    statusEl.textContent = '⚠️ الصورة غير واضحة أو الحجر غير معروف. حاول التصوير في إضاءة أفضل.';
+    statusEl.textContent = '⚠️ الصورة غير واضحة أو الحجر غير معروف.';
     resultCard.classList.add('hidden');
     return;
   }
 
   statusEl.textContent = '✅ تم التعرف على الحجر بنجاح!';
   currentStoneKey = bestMatch.className;
+  chatLog = [];
+  document.getElementById('chatHistory').innerHTML = '';
   displayStoneInfo(currentStoneKey, confidencePercent);
 }
 
 function displayStoneInfo(key, confidence) {
   const data = stonesDB[key];
-  const replyBox = document.getElementById('agentReply');
-  replyBox.classList.add('hidden');
-
   if (!data) {
     document.getElementById('stoneTitle').textContent = key;
     document.getElementById('confidenceText').textContent = `نسبة التأكد: ${confidence}%`;
@@ -97,57 +96,97 @@ function displayStoneInfo(key, confidence) {
   resultCard.classList.remove('hidden');
 }
 
+// ============ المحادثة ============
+function addChatMessage(role, text) {
+  const history = document.getElementById('chatHistory');
+  const div = document.createElement('div');
+  div.className = `chat-msg ${role}`;
+  div.textContent = text;
+  history.appendChild(div);
+  history.scrollTop = history.scrollHeight;
+  chatLog.push({ role, text });
+}
+
 function askAgent(topic) {
   if (!currentStoneKey || !stonesDB[currentStoneKey]) return;
   const data = stonesDB[currentStoneKey];
-  const replyBox = document.getElementById('agentReply');
+  const question = topic === 'regions' ? 'أين يتواجد؟' :
+                   topic === 'uses' ? 'ما هي استخداماته؟' :
+                   'كيف أميزه عن غيره؟';
+  addChatMessage('user', question);
+
   let answer = '';
   if (topic === 'regions') answer = `📍 يتواجد ${data.name} في: ${data.regions}`;
   if (topic === 'uses') answer = `🏗️ أبرز الاستخدامات: ${data.uses}`;
   if (topic === 'diff') answer = `🔎 كيف تميزه: ${data.diff}`;
-  replyBox.textContent = answer;
-  replyBox.classList.remove('hidden');
+  addChatMessage('assistant', answer);
 }
 
 async function askCustomQuestion() {
   const q = document.getElementById('userQuestion').value.trim();
   if (!q) return;
-  const replyBox = document.getElementById('agentReply');
-  replyBox.classList.remove('hidden');
-  replyBox.textContent = '⏳ جاري التفكير...';
+  document.getElementById('userQuestion').value = '';
+  addChatMessage('user', q);
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 20000);
+  const history = document.getElementById('chatHistory');
+  const thinkingDiv = document.createElement('div');
+  thinkingDiv.className = 'chat-msg thinking';
+  thinkingDiv.textContent = '⏳ جاري التفكير...';
+  history.appendChild(thinkingDiv);
+  history.scrollTop = history.scrollHeight;
 
-  try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ question: q, stone: currentStoneKey }),
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
-    const data = await res.json();
-    replyBox.textContent = data.answer || 'لم أستطع الإجابة.';
-    return;
-  } catch (e) {
-    clearTimeout(timeoutId);
+  const d = stonesDB[currentStoneKey] || {};
+
+  // 1) محاولة Groq API
+  if (GROQ_KEY.startsWith('gsk_')) {
+    try {
+      const systemPrompt = `أنت خبير متخصص حصرياً في أحجار البناء اليمنية (حجر حبش، رخام أبيض، رخام أزرق، شيصر قصه، شيصر رقمه).
+لا تجب على أي سؤال خارج هذا الموضوع. إذا سُئلت عن شيء آخر، اعتذر بلطف وقل إن تخصصك أحجار البناء اليمنية فقط.
+أجب بالعربية باختصار (2-4 جمل) وبأسلوب خبير ميداني.`;
+
+      const userPrompt = `الحجر الحالي: ${d.name || currentStoneKey}
+الخصائص: ${d.features || ''}
+المناطق: ${d.regions || ''}
+الاستخدامات: ${d.uses || ''}
+التمييز عن غيره: ${d.diff || ''}
+سؤال المستخدم: ${q}`;
+
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${GROQ_KEY}`
+        },
+        body: JSON.stringify({
+          model: "llama-3.3-70b-versatile",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          max_tokens: 250,
+          temperature: 0.4
+        })
+      });
+      const result = await res.json();
+      thinkingDiv.remove();
+      const answer = result.choices?.[0]?.message?.content || 'لم أستطع الإجابة.';
+      addChatMessage('assistant', answer);
+      return;
+    } catch (e) {
+      thinkingDiv.remove();
+    }
   }
 
-  const data = stonesDB[currentStoneKey];
-  if (!data) {
-    replyBox.textContent = 'لا توجد معلومات كافية.';
-    return;
-  }
-
+  // 2) ردود محلية احتياطية
+  thinkingDiv.remove();
   if (q.includes('أين') || q.includes('منطقة') || q.includes('محافظة') || q.includes('يوجد')) {
-    replyBox.textContent = `📍 يتواجد ${data.name} في: ${data.regions}`;
+    addChatMessage('assistant', `📍 يتواجد ${d.name || ''} في: ${d.regions || 'غير محدد'}`);
   } else if (q.includes('استخدام') || q.includes('يصلح') || q.includes('بناء') || q.includes('درج')) {
-    replyBox.textContent = `🏗️ أبرز الاستخدامات: ${data.uses}`;
+    addChatMessage('assistant', `🏗️ أبرز الاستخدامات: ${d.uses || 'غير محدد'}`);
   } else if (q.includes('فرق') || q.includes('تمييز') || q.includes('مقارنة') || q.includes('جودة')) {
-    replyBox.textContent = `🔎 كيف تميزه: ${data.diff}`;
+    addChatMessage('assistant', `🔎 كيف تميزه: ${d.diff || 'غير محدد'}`);
   } else {
-    replyBox.textContent = `بخصوص ${data.name}: ${data.features} ويتواجد في ${data.regions}.`;
+    addChatMessage('assistant', `بخصوص ${d.name || ''}: ${d.features || ''} ويتواجد في ${d.regions || ''}.`);
   }
 }
 
@@ -167,7 +206,6 @@ function searchStone() {
       break;
     }
   }
-
   if (!foundKey) {
     for (const key in stonesDB) {
       const data = stonesDB[key];
@@ -221,7 +259,6 @@ function searchStone() {
   resultBox.classList.remove('hidden');
 }
 
-// السماح بالبحث بمفتاح Enter
 document.getElementById('searchQuery').addEventListener('keypress', function(e) {
   if (e.key === 'Enter') searchStone();
 });
