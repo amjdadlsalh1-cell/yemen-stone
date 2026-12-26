@@ -1,10 +1,11 @@
 let model;
 let stonesDB = {};
-let currentStoneKey = null;
+let currentStoneKey = null;   // الحجر المكتشف من الصورة
+let activeStoneKey = null;    // آخر حجر يدور حوله الحديث (سياق المحادثة)
 let chatLog = [];
 
-// ⚠️ ضع مفتاح Groq الخاص بك هنا (يبدأ بـ gsk_) للحصول على حوار ذكي.
-// إذا تركته فارغاً، ستعمل الردود المحلية الذكية فقط.
+// ⚠️ ضع مفتاح Groq الخاص بك هنا (يبدأ بـ gsk_) للحصول على حوار ذكي كامل.
+// إذا تركته فارغاً أو لم يبدأ بـ gsk_، ستعمل الردود المحلية الذكية فقط.
 const GROQ_KEY = "ضع_مفتاح_gsk_هنا";
 
 const statusEl = document.getElementById('status');
@@ -17,6 +18,18 @@ const modalImg = document.getElementById('modalImage');
 
 modal.addEventListener('click', () => modal.classList.remove('active'));
 
+// ============ تطبيع النص العربي ============
+function normalizeArabic(str) {
+  return str
+    .replace(/[أإآا]/g, 'ا')
+    .replace(/[ةه]/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[\u064B-\u0652]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+// ============ التهيئة ============
 async function init() {
   try {
     const response = await fetch('./stones.json');
@@ -31,6 +44,7 @@ async function init() {
   }
 }
 
+// ============ رفع الصورة وتحليلها ============
 imageUpload.addEventListener('change', function(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -58,6 +72,7 @@ async function analyzeStone() {
 
   statusEl.textContent = '✅ تم التعرف على الحجر بنجاح!';
   currentStoneKey = bestMatch.className;
+  activeStoneKey = currentStoneKey;   // بدء سياق المحادثة من الحجر المكتشف
   chatLog = [];
   document.getElementById('chatHistory').innerHTML = '';
   displayStoneInfo(currentStoneKey, confidencePercent);
@@ -99,7 +114,7 @@ function displayStoneInfo(key, confidence) {
   resultCard.classList.remove('hidden');
 }
 
-// ============ المحادثة ============
+// ============ المحادثة والسجل ============
 function addChatMessage(role, text) {
   const history = document.getElementById('chatHistory');
   const div = document.createElement('div');
@@ -111,8 +126,10 @@ function addChatMessage(role, text) {
 }
 
 function askAgent(topic) {
-  if (!currentStoneKey || !stonesDB[currentStoneKey]) return;
-  const data = stonesDB[currentStoneKey];
+  const key = activeStoneKey || currentStoneKey;
+  if (!key || !stonesDB[key]) return;
+  const data = stonesDB[key];
+
   const question = topic === 'regions' ? 'أين يتواجد؟' :
                    topic === 'uses' ? 'ما هي استخداماته؟' :
                    'كيف أميزه عن غيره؟';
@@ -127,26 +144,36 @@ function askAgent(topic) {
 
 // ============ تحليل السؤال ============
 function detectStoneFromText(text) {
-  const t = text.toLowerCase();
+  const t = normalizeArabic(text);
+
   for (const key in stonesDB) {
     const data = stonesDB[key];
-    const shortName = data.name.replace('حجر ', '').toLowerCase();
-    if (t.includes(data.name.toLowerCase()) || t.includes(shortName) || t.includes(key.toLowerCase())) {
+    const fullName = normalizeArabic(data.name);
+    const shortName = normalizeArabic(data.name.replace('حجر ', ''));
+    if (t.includes(fullName) || t.includes(shortName) || t.includes(key.toLowerCase())) {
       return key;
     }
   }
+
+  // مطابقة مرنة بالكلمات المفتاحية
+  if (t.includes('حبش')) return 'habash';
+  if (t.includes('رخام') && t.includes('ابيض')) return 'rukham_abyad';
+  if (t.includes('رخام') && t.includes('ازرق')) return 'rukham_azraq';
+  if (t.includes('قصه') || t.includes('قص')) return 'shisar_qissa';
+  if (t.includes('رقمه') || t.includes('ترقيم') || t.includes('نقش')) return 'shisar_raqma';
+
   return null;
 }
 
 function detectQuestionType(q) {
-  const t = q.toLowerCase();
-  if (t.includes('فرق') || t.includes('الفرق') || t.includes('مقارنة') || t.includes('قارن') || t.includes('تمييز') || t.includes('يميز'))
+  const t = normalizeArabic(q);
+  if (t.includes('فرق') || t.includes('الفرق') || t.includes('مقارنه') || t.includes('قارن') || t.includes('تمييز') || t.includes('يميز'))
     return 'compare';
-  if (t.includes('نصيحة') || t.includes('تنصح') || t.includes('أشتري') || t.includes('اشتري') || t.includes('أفضل') || t.includes('اختيار') || t.includes('أي نوع') || t.includes('اي نوع'))
+  if (t.includes('نصيحه') || t.includes('تنصح') || t.includes('اشتري') || t.includes('افضل') || t.includes('اختيار') || t.includes('اي نوع'))
     return 'advice';
-  if (t.includes('أين') || t.includes('اين') || t.includes('منطقة') || t.includes('محافظة') || t.includes('يوجد') || t.includes('يتواجد'))
+  if (t.includes('اين') || t.includes('منطقه') || t.includes('محافظه') || t.includes('يوجد') || t.includes('يتواجد'))
     return 'regions';
-  if (t.includes('استخدام') || t.includes('استخدامات') || t.includes('يصلح') || t.includes('بناء') || t.includes('درج'))
+  if (t.includes('استخدام') || t.includes('استخدامات') || t.includes('يستخدم') || t.includes('يصلح') || t.includes('بناء') || t.includes('درج'))
     return 'uses';
   if (t.includes('خصائص') || t.includes('مميزات') || t.includes('وصف') || t.includes('ما هو') || t.includes('ماذا عن'))
     return 'features';
@@ -166,8 +193,14 @@ async function askCustomQuestion() {
   history.appendChild(thinkingDiv);
   history.scrollTop = history.scrollHeight;
 
+  // تحديث سياق الحجر إذا ذكر المستخدم اسم حجر في السؤال
   const detectedKey = detectStoneFromText(q);
-  const targetKey = detectedKey || currentStoneKey;
+  if (detectedKey) {
+    activeStoneKey = detectedKey;
+  }
+
+  // الحجر المقصود: آخر حجر في السياق، وإلا الحجر المكتشف من الصورة
+  const targetKey = activeStoneKey || currentStoneKey;
   const d = stonesDB[targetKey] || {};
   const qType = detectQuestionType(q);
 
@@ -183,17 +216,19 @@ async function askCustomQuestion() {
 
 قواعد:
 1. أجب بالعربية بأسلوب خبير مختصر (3-5 جمل).
-2. إذا سأل المستخدم عن نوع معين بالاسم، أجب عن ذلك النوع تحديداً وليس الحجر الحالي في الصورة.
-3. إذا سأل عن الفروق أو المقارنة، قارن بين الأنواع المذكورة.
-4. إذا طلب نصيحة/شراء/اختيار، أعطِ توصية واضحة مع سبب (المنطقة، الاستخدام، الجودة).
-5. لا تخرج عن موضوع الأحجار اليمنية إطلاقاً.`;
+2. إذا ذكر المستخدم اسم حجر في سؤاله، أجب عن ذلك الحجر.
+3. إذا لم يذكر اسم حجر، أجب عن الحجر الذي يدور حوله الحديث (الحجر المقصود أدناه).
+4. إذا سأل عن الفروق أو المقارنة، قارن بين الأنواع المذكورة.
+5. إذا طلب نصيحة/شراء/اختيار، أعطِ توصية واضحة مع سبب.
+6. لا تخرج عن موضوع الأحجار اليمنية إطلاقاً.`;
 
       const contextInfo = `
 معلومات الأنواع المتاحة (JSON):
 ${JSON.stringify(stonesDB)}
 
 الحجر المكتشف من الصورة: ${currentStoneKey || 'غير محدد'}
-الحجر المقصود في السؤال: ${targetKey}
+سياق المحادثة (آخر حجر تم الحديث عنه): ${activeStoneKey || 'غير محدد'}
+الحجر المقصود في هذا السؤال: ${targetKey}
 نوع السؤال: ${qType}
 سؤال المستخدم: ${q}
 `;
@@ -229,9 +264,10 @@ ${JSON.stringify(stonesDB)}
   let reply = '';
 
   if (qType === 'compare') {
+    const nq = normalizeArabic(q);
     const mentioned = Object.keys(stonesDB).filter(k => {
-      const name = stonesDB[k].name.toLowerCase();
-      return q.toLowerCase().includes(name.replace('حجر ', '').toLowerCase()) || q.toLowerCase().includes(k.toLowerCase());
+      const name = normalizeArabic(stonesDB[k].name).replace('حجر ', '');
+      return nq.includes(name) || nq.includes(k.toLowerCase());
     });
     if (mentioned.length >= 2) {
       const [a, b] = mentioned.map(k => stonesDB[k]);
@@ -240,8 +276,9 @@ ${JSON.stringify(stonesDB)}
       reply = `🔎 ${d.diff || 'يرجى تحديد الحجرين للمقارنة.'}`;
     }
   } else if (qType === 'advice') {
-    const isCoastal = q.includes('ساحل') || q.includes('عدن') || q.includes('مكلا') || q.includes('حديدة');
-    const isMountain = q.includes('صنعاء') || q.includes('إب') || q.includes('تعز') || q.includes('ذمار') || q.includes('جبال');
+    const nq = normalizeArabic(q);
+    const isCoastal = nq.includes('ساحل') || nq.includes('عدن') || nq.includes('مكلا') || nq.includes('حديده');
+    const isMountain = nq.includes('صنعاء') || nq.includes('اب') || nq.includes('تعز') || nq.includes('ذمار') || nq.includes('جبال');
     if (isCoastal) {
       reply = `💡 في المناطق الساحلية الرطبة، أنصح بـ «حجر حبش» أو «رخام أزرق» لمقاومتهما الرطوبة، وتجنب الرخام الأبيض الناعم في الواجهات الخارجية.`;
     } else if (isMountain) {
@@ -286,6 +323,10 @@ function searchStone() {
         break;
       }
     }
+  }
+
+  if (foundKey) {
+    activeStoneKey = foundKey; // تحديث سياق المحادثة عند البحث عن حجر
   }
 
   const resultBox = document.getElementById('searchResult');
