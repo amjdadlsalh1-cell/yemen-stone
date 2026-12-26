@@ -2,7 +2,10 @@ let model;
 let stonesDB = {};
 let currentStoneKey = null;
 let chatLog = [];
-const GROQ_KEY = "ضع_مفتاح_gsk_هنا"; // من console.groq.com/keys
+
+// ⚠️ ضع مفتاح Groq الخاص بك هنا (يبدأ بـ gsk_) للحصول على حوار ذكي.
+// إذا تركته فارغاً، ستعمل الردود المحلية الذكية فقط.
+const GROQ_KEY = "ضع_مفتاح_gsk_هنا";
 
 const statusEl = document.getElementById('status');
 const imageUpload = document.getElementById('imageUpload');
@@ -22,7 +25,7 @@ async function init() {
     statusEl.textContent = '✅ الوكيل جاهز! اختر صورة حجر أو ابحث بالاسم.';
     statusEl.style.color = '#1e7e34';
   } catch (error) {
-    statusEl.textContent = '❌ خطأ في تحميل الملفات.';
+    statusEl.textContent = '❌ خطأ في تحميل الملفات. تأكد من model وstones.json';
     statusEl.style.color = '#c0392b';
     console.error(error);
   }
@@ -48,7 +51,7 @@ async function analyzeStone() {
   const confidencePercent = Math.round(bestMatch.probability * 100);
 
   if (confidencePercent < 65) {
-    statusEl.textContent = '⚠️ الصورة غير واضحة أو الحجر غير معروف.';
+    statusEl.textContent = '⚠️ الصورة غير واضحة أو الحجر غير معروف. حاول بإضاءة أفضل.';
     resultCard.classList.add('hidden');
     return;
   }
@@ -122,6 +125,34 @@ function askAgent(topic) {
   addChatMessage('assistant', answer);
 }
 
+// ============ تحليل السؤال ============
+function detectStoneFromText(text) {
+  const t = text.toLowerCase();
+  for (const key in stonesDB) {
+    const data = stonesDB[key];
+    const shortName = data.name.replace('حجر ', '').toLowerCase();
+    if (t.includes(data.name.toLowerCase()) || t.includes(shortName) || t.includes(key.toLowerCase())) {
+      return key;
+    }
+  }
+  return null;
+}
+
+function detectQuestionType(q) {
+  const t = q.toLowerCase();
+  if (t.includes('فرق') || t.includes('الفرق') || t.includes('مقارنة') || t.includes('قارن') || t.includes('تمييز') || t.includes('يميز'))
+    return 'compare';
+  if (t.includes('نصيحة') || t.includes('تنصح') || t.includes('أشتري') || t.includes('اشتري') || t.includes('أفضل') || t.includes('اختيار') || t.includes('أي نوع') || t.includes('اي نوع'))
+    return 'advice';
+  if (t.includes('أين') || t.includes('اين') || t.includes('منطقة') || t.includes('محافظة') || t.includes('يوجد') || t.includes('يتواجد'))
+    return 'regions';
+  if (t.includes('استخدام') || t.includes('استخدامات') || t.includes('يصلح') || t.includes('بناء') || t.includes('درج'))
+    return 'uses';
+  if (t.includes('خصائص') || t.includes('مميزات') || t.includes('وصف') || t.includes('ما هو') || t.includes('ماذا عن'))
+    return 'features';
+  return 'general';
+}
+
 async function askCustomQuestion() {
   const q = document.getElementById('userQuestion').value.trim();
   if (!q) return;
@@ -135,21 +166,37 @@ async function askCustomQuestion() {
   history.appendChild(thinkingDiv);
   history.scrollTop = history.scrollHeight;
 
-  const d = stonesDB[currentStoneKey] || {};
+  const detectedKey = detectStoneFromText(q);
+  const targetKey = detectedKey || currentStoneKey;
+  const d = stonesDB[targetKey] || {};
+  const qType = detectQuestionType(q);
 
-  // 1) محاولة Groq API
-  if (GROQ_KEY.startsWith('gsk_')) {
+  // --- 1) Groq API إن كان المفتاح صالحاً ---
+  if (typeof GROQ_KEY === 'string' && GROQ_KEY.startsWith('gsk_')) {
     try {
-      const systemPrompt = `أنت خبير متخصص حصرياً في أحجار البناء اليمنية (حجر حبش، رخام أبيض، رخام أزرق، شيصر قصه، شيصر رقمه).
-لا تجب على أي سؤال خارج هذا الموضوع. إذا سُئلت عن شيء آخر، اعتذر بلطف وقل إن تخصصك أحجار البناء اليمنية فقط.
-أجب بالعربية باختصار (2-4 جمل) وبأسلوب خبير ميداني.`;
+      const systemPrompt = `أنت خبير ميداني يمني متخصص حصرياً في أحجار البناء اليمنية:
+- حجر حبش
+- حجر رخام أبيض
+- حجر رخام أزرق
+- حجر شيصر قصه
+- حجر شيصر رقمه
 
-      const userPrompt = `الحجر الحالي: ${d.name || currentStoneKey}
-الخصائص: ${d.features || ''}
-المناطق: ${d.regions || ''}
-الاستخدامات: ${d.uses || ''}
-التمييز عن غيره: ${d.diff || ''}
-سؤال المستخدم: ${q}`;
+قواعد:
+1. أجب بالعربية بأسلوب خبير مختصر (3-5 جمل).
+2. إذا سأل المستخدم عن نوع معين بالاسم، أجب عن ذلك النوع تحديداً وليس الحجر الحالي في الصورة.
+3. إذا سأل عن الفروق أو المقارنة، قارن بين الأنواع المذكورة.
+4. إذا طلب نصيحة/شراء/اختيار، أعطِ توصية واضحة مع سبب (المنطقة، الاستخدام، الجودة).
+5. لا تخرج عن موضوع الأحجار اليمنية إطلاقاً.`;
+
+      const contextInfo = `
+معلومات الأنواع المتاحة (JSON):
+${JSON.stringify(stonesDB)}
+
+الحجر المكتشف من الصورة: ${currentStoneKey || 'غير محدد'}
+الحجر المقصود في السؤال: ${targetKey}
+نوع السؤال: ${qType}
+سؤال المستخدم: ${q}
+`;
 
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -161,15 +208,15 @@ async function askCustomQuestion() {
           model: "llama-3.3-70b-versatile",
           messages: [
             { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt }
+            { role: "user", content: contextInfo }
           ],
-          max_tokens: 250,
-          temperature: 0.4
+          max_tokens: 300,
+          temperature: 0.5
         })
       });
       const result = await res.json();
       thinkingDiv.remove();
-      const answer = result.choices?.[0]?.message?.content || 'لم أستطع الإجابة.';
+      const answer = result.choices?.[0]?.message?.content?.trim() || 'لم أستطع الإجابة.';
       addChatMessage('assistant', answer);
       return;
     } catch (e) {
@@ -177,17 +224,41 @@ async function askCustomQuestion() {
     }
   }
 
-  // 2) ردود محلية احتياطية
+  // --- 2) ردود محلية ذكية احتياطية ---
   thinkingDiv.remove();
-  if (q.includes('أين') || q.includes('منطقة') || q.includes('محافظة') || q.includes('يوجد')) {
-    addChatMessage('assistant', `📍 يتواجد ${d.name || ''} في: ${d.regions || 'غير محدد'}`);
-  } else if (q.includes('استخدام') || q.includes('يصلح') || q.includes('بناء') || q.includes('درج')) {
-    addChatMessage('assistant', `🏗️ أبرز الاستخدامات: ${d.uses || 'غير محدد'}`);
-  } else if (q.includes('فرق') || q.includes('تمييز') || q.includes('مقارنة') || q.includes('جودة')) {
-    addChatMessage('assistant', `🔎 كيف تميزه: ${d.diff || 'غير محدد'}`);
+  let reply = '';
+
+  if (qType === 'compare') {
+    const mentioned = Object.keys(stonesDB).filter(k => {
+      const name = stonesDB[k].name.toLowerCase();
+      return q.toLowerCase().includes(name.replace('حجر ', '').toLowerCase()) || q.toLowerCase().includes(k.toLowerCase());
+    });
+    if (mentioned.length >= 2) {
+      const [a, b] = mentioned.map(k => stonesDB[k]);
+      reply = `🔎 الفرق بين ${a.name} و${b.name}:\n- ${a.name}: ${a.diff}\n- ${b.name}: ${b.diff}`;
+    } else {
+      reply = `🔎 ${d.diff || 'يرجى تحديد الحجرين للمقارنة.'}`;
+    }
+  } else if (qType === 'advice') {
+    const isCoastal = q.includes('ساحل') || q.includes('عدن') || q.includes('مكلا') || q.includes('حديدة');
+    const isMountain = q.includes('صنعاء') || q.includes('إب') || q.includes('تعز') || q.includes('ذمار') || q.includes('جبال');
+    if (isCoastal) {
+      reply = `💡 في المناطق الساحلية الرطبة، أنصح بـ «حجر حبش» أو «رخام أزرق» لمقاومتهما الرطوبة، وتجنب الرخام الأبيض الناعم في الواجهات الخارجية.`;
+    } else if (isMountain) {
+      reply = `💡 في المناطق الجبلية الباردة، «حجر حبش» ممتاز للعزل، و«رخام أبيض» للواجهات الفاخرة، و«شيصر» للبناء الاقتصادي المتين.`;
+    } else {
+      reply = `💡 نصيحتي: للبناء المتين الاقتصادي اختر «شيصر قصه»، للواجهات الفاخرة «رخام أبيض»، وللمقاومة والخشونة «حجر حبش». حدد منطقتك واستخدامك لأعطيك توصية أدق.`;
+    }
+  } else if (qType === 'regions') {
+    reply = `📍 يتواجد ${d.name || ''} في: ${d.regions || 'غير محدد'}`;
+  } else if (qType === 'uses') {
+    reply = `🏗️ أبرز الاستخدامات: ${d.uses || 'غير محدد'}`;
+  } else if (qType === 'features') {
+    reply = `🪨 خصائص ${d.name || ''}: ${d.features || 'غير محدد'}`;
   } else {
-    addChatMessage('assistant', `بخصوص ${d.name || ''}: ${d.features || ''} ويتواجد في ${d.regions || ''}.`);
+    reply = `بخصوص ${d.name || ''}: ${d.features || ''} ويتواجد في ${d.regions || ''}.`;
   }
+  addChatMessage('assistant', reply);
 }
 
 // ============ البحث النصي ============
