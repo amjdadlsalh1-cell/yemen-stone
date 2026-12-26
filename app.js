@@ -5,7 +5,6 @@ let activeStoneKey = null;    // آخر حجر يدور حوله الحديث (�
 let chatLog = [];
 
 // ⚠️ ضع مفتاح Groq الخاص بك هنا (يبدأ بـ gsk_) للحصول على حوار ذكي كامل.
-// إذا تركته فارغاً أو لم يبدأ بـ gsk_، ستعمل الردود المحلية الذكية فقط.
 const GROQ_KEY = "ضع_مفتاح_gsk_هنا";
 
 const statusEl = document.getElementById('status');
@@ -18,7 +17,6 @@ const modalImg = document.getElementById('modalImage');
 
 modal.addEventListener('click', () => modal.classList.remove('active'));
 
-// ============ تطبيع النص العربي ============
 function normalizeArabic(str) {
   return str
     .replace(/[أإآا]/g, 'ا')
@@ -29,7 +27,6 @@ function normalizeArabic(str) {
     .trim();
 }
 
-// ============ التهيئة ============
 async function init() {
   try {
     const response = await fetch('./stones.json');
@@ -37,6 +34,7 @@ async function init() {
     model = await tmImage.load('./model/model.json', './model/metadata.json');
     statusEl.textContent = '✅ الوكيل جاهز! اختر صورة حجر أو ابحث بالاسم.';
     statusEl.style.color = '#1e7e34';
+    addChatMessage('assistant', 'مرحباً! يمكنك رفع صورة حجر، أو البحث بالاسم، أو سؤالي مباشرة (مثلاً: ما خصائص حجر حبش؟).');
   } catch (error) {
     statusEl.textContent = '❌ خطأ في تحميل الملفات. تأكد من model وstones.json';
     statusEl.style.color = '#c0392b';
@@ -44,7 +42,6 @@ async function init() {
   }
 }
 
-// ============ رفع الصورة وتحليلها ============
 imageUpload.addEventListener('change', function(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -72,10 +69,9 @@ async function analyzeStone() {
 
   statusEl.textContent = '✅ تم التعرف على الحجر بنجاح!';
   currentStoneKey = bestMatch.className;
-  activeStoneKey = currentStoneKey;   // بدء سياق المحادثة من الحجر المكتشف
-  chatLog = [];
-  document.getElementById('chatHistory').innerHTML = '';
+  activeStoneKey = currentStoneKey;
   displayStoneInfo(currentStoneKey, confidencePercent);
+  addChatMessage('assistant', `تم التعرف على الحجر: ${stonesDB[currentStoneKey]?.name || currentStoneKey}. يمكنك سؤالي عنه الآن.`);
 }
 
 function displayStoneInfo(key, confidence) {
@@ -114,7 +110,6 @@ function displayStoneInfo(key, confidence) {
   resultCard.classList.remove('hidden');
 }
 
-// ============ المحادثة والسجل ============
 function addChatMessage(role, text) {
   const history = document.getElementById('chatHistory');
   const div = document.createElement('div');
@@ -126,14 +121,17 @@ function addChatMessage(role, text) {
 }
 
 function askAgent(topic) {
-  const key = activeStoneKey || currentStoneKey;
-  if (!key || !stonesDB[key]) return;
-  const data = stonesDB[key];
-
   const question = topic === 'regions' ? 'أين يتواجد؟' :
                    topic === 'uses' ? 'ما هي استخداماته؟' :
                    'كيف أميزه عن غيره؟';
   addChatMessage('user', question);
+
+  const key = activeStoneKey || currentStoneKey;
+  if (!key || !stonesDB[key]) {
+    addChatMessage('assistant', 'يرجى أولاً ذكر اسم الحجر في سؤالك (مثل: أين يتواجد حجر حبش؟) أو ارفع صورته.');
+    return;
+  }
+  const data = stonesDB[key];
 
   let answer = '';
   if (topic === 'regions') answer = `📍 يتواجد ${data.name} في: ${data.regions}`;
@@ -142,10 +140,8 @@ function askAgent(topic) {
   addChatMessage('assistant', answer);
 }
 
-// ============ تحليل السؤال ============
 function detectStoneFromText(text) {
   const t = normalizeArabic(text);
-
   for (const key in stonesDB) {
     const data = stonesDB[key];
     const fullName = normalizeArabic(data.name);
@@ -154,14 +150,11 @@ function detectStoneFromText(text) {
       return key;
     }
   }
-
-  // مطابقة مرنة بالكلمات المفتاحية
   if (t.includes('حبش')) return 'habash';
   if (t.includes('رخام') && t.includes('ابيض')) return 'rukham_abyad';
   if (t.includes('رخام') && t.includes('ازرق')) return 'rukham_azraq';
   if (t.includes('قصه') || t.includes('قص')) return 'shisar_qissa';
   if (t.includes('رقمه') || t.includes('ترقيم') || t.includes('نقش')) return 'shisar_raqma';
-
   return null;
 }
 
@@ -193,18 +186,15 @@ async function askCustomQuestion() {
   history.appendChild(thinkingDiv);
   history.scrollTop = history.scrollHeight;
 
-  // تحديث سياق الحجر إذا ذكر المستخدم اسم حجر في السؤال
   const detectedKey = detectStoneFromText(q);
   if (detectedKey) {
     activeStoneKey = detectedKey;
   }
 
-  // الحجر المقصود: آخر حجر في السياق، وإلا الحجر المكتشف من الصورة
   const targetKey = activeStoneKey || currentStoneKey;
   const d = stonesDB[targetKey] || {};
   const qType = detectQuestionType(q);
 
-  // --- 1) Groq API إن كان المفتاح صالحاً ---
   if (typeof GROQ_KEY === 'string' && GROQ_KEY.startsWith('gsk_')) {
     try {
       const systemPrompt = `أنت خبير ميداني يمني متخصص حصرياً في أحجار البناء اليمنية:
@@ -217,7 +207,7 @@ async function askCustomQuestion() {
 قواعد:
 1. أجب بالعربية بأسلوب خبير مختصر (3-5 جمل).
 2. إذا ذكر المستخدم اسم حجر في سؤاله، أجب عن ذلك الحجر.
-3. إذا لم يذكر اسم حجر، أجب عن الحجر الذي يدور حوله الحديث (الحجر المقصود أدناه).
+3. إذا لم يذكر اسم حجر، أجب عن الحجر الذي يدور حوله الحديث.
 4. إذا سأل عن الفروق أو المقارنة، قارن بين الأنواع المذكورة.
 5. إذا طلب نصيحة/شراء/اختيار، أعطِ توصية واضحة مع سبب.
 6. لا تخرج عن موضوع الأحجار اليمنية إطلاقاً.`;
@@ -228,7 +218,7 @@ ${JSON.stringify(stonesDB)}
 
 الحجر المكتشف من الصورة: ${currentStoneKey || 'غير محدد'}
 سياق المحادثة (آخر حجر تم الحديث عنه): ${activeStoneKey || 'غير محدد'}
-الحجر المقصود في هذا السؤال: ${targetKey}
+الحجر المقصود في هذا السؤال: ${targetKey || 'غير محدد'}
 نوع السؤال: ${qType}
 سؤال المستخدم: ${q}
 `;
@@ -259,7 +249,6 @@ ${JSON.stringify(stonesDB)}
     }
   }
 
-  // --- 2) ردود محلية ذكية احتياطية ---
   thinkingDiv.remove();
   let reply = '';
 
@@ -272,8 +261,10 @@ ${JSON.stringify(stonesDB)}
     if (mentioned.length >= 2) {
       const [a, b] = mentioned.map(k => stonesDB[k]);
       reply = `🔎 الفرق بين ${a.name} و${b.name}:\n- ${a.name}: ${a.diff}\n- ${b.name}: ${b.diff}`;
-    } else {
+    } else if (targetKey) {
       reply = `🔎 ${d.diff || 'يرجى تحديد الحجرين للمقارنة.'}`;
+    } else {
+      reply = 'يرجى ذكر اسمي الحجرين للمقارنة (مثلاً: الفرق بين شيصر قصه وشيصر رقمه).';
     }
   } else if (qType === 'advice') {
     const nq = normalizeArabic(q);
@@ -286,6 +277,8 @@ ${JSON.stringify(stonesDB)}
     } else {
       reply = `💡 نصيحتي: للبناء المتين الاقتصادي اختر «شيصر قصه»، للواجهات الفاخرة «رخام أبيض»، وللمقاومة والخشونة «حجر حبش». حدد منطقتك واستخدامك لأعطيك توصية أدق.`;
     }
+  } else if (!targetKey) {
+    reply = 'يرجى ذكر اسم الحجر في سؤالك (مثل: ما خصائص حجر حبش؟) أو ارفع صورة له أولاً.';
   } else if (qType === 'regions') {
     reply = `📍 يتواجد ${d.name || ''} في: ${d.regions || 'غير محدد'}`;
   } else if (qType === 'uses') {
@@ -298,7 +291,6 @@ ${JSON.stringify(stonesDB)}
   addChatMessage('assistant', reply);
 }
 
-// ============ البحث النصي ============
 function searchStone() {
   const q = document.getElementById('searchQuery').value.trim().toLowerCase();
   if (!q) return;
@@ -326,7 +318,7 @@ function searchStone() {
   }
 
   if (foundKey) {
-    activeStoneKey = foundKey; // تحديث سياق المحادثة عند البحث عن حجر
+    activeStoneKey = foundKey;
   }
 
   const resultBox = document.getElementById('searchResult');
