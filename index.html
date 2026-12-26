@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>وكيل أحجار البناء اليمنية</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>🪨 وكيل أحجار البناء اليمنية</h1>
+    <p class="subtitle">ابحث بالاسم أو صوّر الحجر ليتعرف عليه الوكيل</p>
+
+    <!-- 🔎 البحث النصي -->
+    <div class="search-box">
+      <h3>🔎 ابحث عن حجر بالاسم</h3>
+      <div class="search-input">
+        <input type="text" id="searchQuery" placeholder="مثلاً: حبش، رخام أزرق، شيصر قصه...">
+        <button onclick="searchStone()">بحث</button>
+      </div>
+    </div>
+
+    <div id="searchResult" class="card hidden">
+      <h2 id="searchStoneTitle"></h2>
+      <div id="searchStoneDetails"></div>
+      <div id="searchSamplesContainer" class="samples hidden">
+        <h3>🖼️ صور نموذجية (اضغط للتكبير):</h3>
+        <div id="searchSamplesGrid" class="samples-grid"></div>
+      </div>
+    </div>
+
+    <hr>
+
+    <!-- 📷 رفع الصورة -->
+    <label for="imageUpload" class="upload-btn">📷 التقط صورة أو اختر من الاستوديو</label>
+    <input type="file" id="imageUpload" accept="image/*" capture="environment" hidden>
+
+    <div id="previewContainer" class="hidden">
+      <img id="stoneImage" src="" alt="صورة الحجر">
+    </div>
+
+    <div id="status" class="status">جاري تحميل عقل الذكاء الاصطناعي...</div>
+
+    <div id="resultCard" class="card hidden">
+      <h2 id="stoneTitle"></h2>
+      <p class="confidence" id="confidenceText"></p>
+      <div id="stoneDetails" class="details"></div>
+
+      <div id="samplesContainer" class="samples hidden">
+        <h3>🖼️ صور نموذجية (اضغط للتكبير):</h3>
+        <div id="samplesGrid" class="samples-grid"></div>
+      </div>
+
+      <hr>
+      <h3>💬 اسأل الوكيل عن هذا الحجر:</h3>
+      <div class="quick-questions">
+        <button onclick="askAgent('regions')">أين يتواجد في اليمن؟</button>
+        <button onclick="askAgent('uses')">ما هي استخداماته؟</button>
+        <button onclick="askAgent('diff')">كيف أميزه عن غيره؟</button>
+      </div>
+
+      <div class="chat-input">
+        <input type="text" id="userQuestion" placeholder="اكتب سؤالك هنا (مثلاً: أين يوجد؟)">
+        <button onclick="askCustomQuestion()">إرسال</button>
+      </div>
+
+      <div id="agentReply" class="agent-reply hidden"></div>
+    </div>
+  </div>
+
+  <!-- نافذة تكبير الصورة -->
+  <div id="imageModal" class="modal-overlay">
+    <img id="modalImage" src="" alt="صورة مكبرة">
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

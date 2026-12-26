@@ -1,0 +1,62 @@
+{
+  "habash": {
+    "name": "حجر حبش",
+    "regions": "صنعاء، ذمار، المرتفعات الوسطى",
+    "uses": "بناء الجدران، الأسوار، والواجهات الإنشائية.",
+    "features": "حجر بركاني مسامي، رمادي داكن أو فاتح، مليء بالثقوب والفقاعات الهوائية، خشن الملمس.",
+    "diff": "يتميز بمساميته العالية وخفته النسبية مقارنة بالبازلت المصمت.",
+    "samples": [
+      "model_samples/habash/1.jpg",
+      "model_samples/habash/2.jpg",
+      "model_samples/habash/3.jpg"
+    ]
+  },
+  "rukham_abyad": {
+    "name": "حجر رخام أبيض",
+    "regions": "إب، تعز، ذمار",
+    "uses": "الواجهات، الأعمدة، الجدران الحاملة، والكسوات الإنشائية.",
+    "features": "رخام أبيض أو عاجي، سطح ناعم مصقول أو شبه مصقول، قد تظهر فيه عروق خفيفة.",
+    "diff": "أكثر صلابة ولمعاناً من الحجر الجيري الأبيض العادي، وأقل امتصاصاً للماء.",
+    "samples": [
+      "model_samples/rukham_abyad/1.jpg",
+      "model_samples/rukham_abyad/2.jpg",
+      "model_samples/rukham_abyad/3.jpg"
+    ]
+  },
+  "rukham_azraq": {
+    "name": "حجر رخام أزرق",
+    "regions": "تعز، إب، صنعاء",
+    "uses": "الواجهات، الجدران، الكسوات الإنشائية، والأعمدة.",
+    "features": "رخام بلون أزرق أو رمادي مزرق، سطح مصقول، قد تظهر فيه عروق داكنة أو فاتحة.",
+    "diff": "لونه المزرق طبيعي ناتج عن المعادن، وليس صبغاً صناعياً.",
+    "samples": [
+      "model_samples/rukham_azraq/1.jpg",
+      "model_samples/rukham_azraq/2.jpg",
+      "model_samples/rukham_azraq/3.jpg"
+    ]
+  },
+  "shisar_qissa": {
+    "name": "حجر شيصر قصه",
+    "regions": "شيصر، حضرموت، والمناطق الشرقية",
+    "uses": "بناء الجدران، الواجهات، والأسوار.",
+    "features": "حجر بناء محلي يُقطع بقصّات هندسية مستقيمة، لونه غالباً فاتح أو رمادي.",
+    "diff": "يُعرف بحوافه المستقيمة ودقة القصّة، ما يسهل رصّه في البناء.",
+    "samples": [
+      "model_samples/shisar_qissa/1.jpg",
+      "model_samples/shisar_qissa/2.jpg",
+      "model_samples/shisar_qissa/3.jpg"
+    ]
+  },
+  "shisar_raqma": {
+    "name": "حجر شيصر رقمه",
+    "regions": "شيصر، حضرموت، والمناطق الشرقية",
+    "uses": "بناء الواجهات، الجدران، والأسوار.",
+    "features": "حجر بناء محلي يُنقش أو يُرقّم بنقوش/أشكال محددة، لونه غالباً فاتح أو رمادي.",
+    "diff": "يتميز بوجود نقش أو ترقيم على سطحه، وهو ما يفرقه عن شيصر قصه.",
+    "samples": [
+      "model_samples/shisar_raqma/1.jpg",
+      "model_samples/shisar_raqma/2.jpg",
+      "model_samples/shisar_raqma/3.jpg"
+    ]
+  }
+}

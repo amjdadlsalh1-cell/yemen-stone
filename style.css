@@ -1,0 +1,218 @@
+* {
+  box-sizing: border-box;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+  background-color: #f4f6f8;
+  margin: 0;
+  padding: 20px;
+  color: #333;
+}
+
+.container {
+  max-width: 500px;
+  margin: auto;
+  background: #fff;
+  padding: 20px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+  text-align: center;
+}
+
+h1 {
+  margin-bottom: 5px;
+  color: #2c3e50;
+}
+
+.subtitle {
+  color: #666;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.upload-btn {
+  display: inline-block;
+  background-color: #1e88e5;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.upload-btn:hover {
+  background-color: #1565c0;
+}
+
+#previewContainer img {
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-top: 15px;
+  border: 2px solid #eee;
+}
+
+.status {
+  margin-top: 15px;
+  font-size: 14px;
+  color: #e67e22;
+  font-weight: bold;
+}
+
+.card {
+  text-align: right;
+  margin-top: 20px;
+  background: #f9fbfd;
+  padding: 15px;
+  border-radius: 10px;
+  border: 1px solid #e1e8ed;
+}
+
+.confidence {
+  color: #27ae60;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.quick-questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.quick-questions button {
+  background: #e3f2fd;
+  border: 1px solid #90caf9;
+  color: #0d47a1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.chat-input {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input input {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.chat-input button {
+  background: #2c3e50;
+  color: white;
+  border: none;
+  padding: 8px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.agent-reply {
+  margin-top: 12px;
+  padding: 10px;
+  background: #e8f5e9;
+  border-right: 4px solid #2e7d32;
+  border-radius: 5px;
+  font-size: 14px;
+}
+
+.hidden {
+  display: none;
+}
+
+/* قسم البحث النصي */
+.search-box {
+  margin-bottom: 20px;
+  text-align: right;
+}
+
+.search-box h3 {
+  font-size: 15px;
+  color: #2c3e50;
+  margin-bottom: 8px;
+}
+
+.search-input {
+  display: flex;
+  gap: 8px;
+}
+
+.search-input input {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.search-input button {
+  background: #1e88e5;
+  color: white;
+  border: none;
+  padding: 8px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* الصور النموذجية */
+.samples {
+  margin-top: 15px;
+}
+
+.samples h3 {
+  font-size: 14px;
+  color: #2c3e50;
+  margin-bottom: 8px;
+}
+
+.samples-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.samples-grid img {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+  cursor: zoom-in;
+  transition: transform 0.2s;
+}
+
+.samples-grid img:hover {
+  transform: scale(1.03);
+}
+
+/* نافذة التكبير */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: zoom-out;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal-overlay img {
+  max-width: 95%;
+  max-height: 90vh;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
