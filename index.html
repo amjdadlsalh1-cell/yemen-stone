@@ -9,6 +9,15 @@
   <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
 </head>
 <body>
+  <!-- الشريط العلوي -->
+  <div class="top-bar">
+    <button class="history-btn" onclick="openHistoryDrawer()">☰ سجل المحادثات</button>
+    <span class="app-mini-title">🪨 وكيل الأحجار</span>
+    <span id="roleBadge" class="role-badge">👤 مستخدم</span>
+    <button id="learnBtn" class="history-btn learn-btn hidden" onclick="openLearnModal()">🎓 تعلّم (<span id="learnCount">0</span>)</button>
+    <button class="history-btn role-btn" onclick="openRoleGate()">🔄 الدور</button>
+  </div>
+
   <div class="container">
     <h1>🪨 وكيل أحجار البناء اليمنية</h1>
     <p class="subtitle">ابحث بالاسم، صوّر الحجر، أو اسأل الوكيل مباشرة</p>
@@ -53,24 +62,126 @@
         <h3>🖼️ صور نموذجية (اضغط للتكبير):</h3>
         <div id="samplesGrid" class="samples-grid"></div>
       </div>
+
+      <!-- 🎓 التغذية الراجعة (للمسؤول فقط) -->
+      <div id="feedbackBox" class="feedback-box hidden">
+        <p>هل هذا التصنيف صحيح؟</p>
+        <div class="feedback-actions">
+          <button class="fb-yes" onclick="submitFeedback(true)">✅ نعم</button>
+          <button class="fb-no" onclick="submitFeedback(false)">❌ لا، صحّح التصنيف</button>
+        </div>
+
+        <div id="correctionPanel" class="correction-panel hidden">
+          <label for="correctLabelSelect">اختر النوع الصحيح:</label>
+          <select id="correctLabelSelect"></select>
+          <div class="correction-actions">
+            <button class="new-chat-btn" onclick="saveCorrection()">🎓 علّم الوكيل</button>
+            <button class="clear-chat-btn" onclick="closeCorrection()">إلغاء</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <hr>
 
-    <!-- 💬 بطاقة المحادثة الدائمة -->
+    <!-- 💬 بطاقة المحادثة -->
     <div class="card chat-card">
-      <h3>💬 اسأل الوكيل عن أي حجر:</h3>
+      <div class="chat-header">
+        <h3>💬 اسأل الوكيل عن أي حجر:</h3>
+      </div>
+
       <div class="quick-questions">
         <button onclick="askAgent('regions')">أين يتواجد في اليمن؟</button>
         <button onclick="askAgent('uses')">ما هي استخداماته؟</button>
         <button onclick="askAgent('diff')">كيف أميزه عن غيره؟</button>
+        <button onclick="askAgent('price')">كم سعره؟</button>
       </div>
 
       <div id="chatHistory" class="chat-history"></div>
 
       <div class="chat-input">
-        <input type="text" id="userQuestion" placeholder="اكتب سؤالك (مثلاً: ما خصائص حجر حبش؟)...">
+        <input type="text" id="userQuestion" placeholder="اكتب سؤالك (مثلاً: كم سعر حجر حبش؟)...">
         <button onclick="askCustomQuestion()">إرسال</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- خلفية السجل الجانبي -->
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="closeHistoryDrawer()"></div>
+
+  <!-- سجل المحادثات -->
+  <aside id="historyDrawer" class="history-drawer">
+    <div class="drawer-header">
+      <h3>المحادثات السابقة</h3>
+      <button class="close-drawer" onclick="closeHistoryDrawer()">✕</button>
+    </div>
+
+    <button class="new-chat-btn" onclick="startNewChat()">➕ محادثة جديدة</button>
+
+    <div class="drawer-search">
+      <input type="text" id="historySearch" placeholder="🔍 ابحث في محتوى الدردشة..." oninput="renderHistoryList()">
+    </div>
+
+    <div id="historyList" class="history-list"></div>
+  </aside>
+
+  <!-- 🎓 نافذة المكتبة المتعلمة -->
+  <div id="learnModal" class="modal-overlay learn-modal-overlay" onclick="if(event.target===this) closeLearnModal()">
+    <div class="learn-modal">
+      <div class="drawer-header">
+        <h3>🎓 المكتبة المتعلمة</h3>
+        <button class="close-drawer" onclick="closeLearnModal()">✕</button>
+      </div>
+
+      <p id="learnStats" class="learn-stats">عدد الأمثلة المتعلمة: 0</p>
+      <p class="learn-hint">علّم الوكيل عبر تصحيح التصنيف بعد تحليل أي صورة، أو أضف نوع حجر جديداً ثم صحّح صوره إليه.</p>
+
+      <div class="learn-add-stone">
+        <h4>➕ إضافة نوع حجر جديد</h4>
+        <input id="newStoneName" placeholder="اسم الحجر الجديد">
+        <input id="newStonePrice" placeholder="السعر (اختياري)">
+        <button class="new-chat-btn" onclick="addCustomStoneFromModal()">إضافة النوع</button>
+      </div>
+
+      <h4>الأمثلة التي تعلمها الوكيل</h4>
+      <div id="learnedList" class="learned-list"></div>
+
+      <div class="learn-actions">
+        <button class="new-chat-btn" onclick="exportLearning()">⬇️ تصدير التعلم</button>
+        <label class="new-chat-btn import-label">⬆️ استيراد
+          <input type="file" accept="application/json" hidden onchange="importLearning(event)">
+        </label>
+        <button class="clear-chat-btn" onclick="clearLearning()">🗑️ حذف كل التعلم</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚪 بوابة اختيار الدور -->
+  <div id="roleGate" class="modal-overlay role-overlay active">
+    <div class="role-modal">
+      <h3>اختر نوع الدخول</h3>
+      <p>يرجى اختيار طريقة الدخول للمتابعة.</p>
+
+      <div id="roleChoice" class="role-choice">
+        <button class="role-option user-option" onclick="selectRole('user')">
+          👤 مستخدم عادي
+          <span>تصفح، بحث، تحليل صور ومحادثة</span>
+        </button>
+        <button class="role-option admin-option" onclick="showAdminLogin()">
+          🔐 مسؤول
+          <span>إدارة التعلّم والتصحيحات وإضافة أحجار</span>
+        </button>
+      </div>
+
+      <div id="adminLoginBox" class="admin-login-box hidden">
+        <h4>دخول المسؤول</h4>
+        <input id="adminUser" placeholder="اسم المستخدم">
+        <input id="adminPass" type="password" placeholder="كلمة المرور">
+        <div class="admin-login-actions">
+          <button class="new-chat-btn" onclick="loginAdmin()">دخول</button>
+          <button class="clear-chat-btn" onclick="hideAdminLogin()">رجوع</button>
+        </div>
+        <p class="login-hint">الافتراضي: admin / admin123 (يمكن تغييره من الكود).</p>
       </div>
     </div>
   </div>
